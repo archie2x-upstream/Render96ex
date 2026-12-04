@@ -7,4 +7,7 @@
 
 extern struct ControllerAPI controller_sdl;
 
+// Gamepi: put the "quit game?" question on screen; the player's answer decides.
+void gamepi_ask_quit(void);
+
 #endif

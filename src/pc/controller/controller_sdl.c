@@ -21,6 +21,8 @@
 #include "../configfile.h"
 #include "../platform.h"
 #include "../fs/fs.h"
+#include "../pc_main.h"
+#include "game/print.h"
 
 #define AVOID_UTYPES
 #include "nx/m_controller.h"
@@ -166,6 +168,18 @@ static inline void update_button(const int i, const bool new) {
     if (pressed) last_joybutton = i;
 }
 
+// Gamepi: the "quit game?" question (see controller_sdl_read). The game's own
+// Exit Game menu entries ask it too, so no single selection closes the game.
+static bool quit_asking = false;
+static bool quit_armed = false;
+static u32 quit_asked_at = 0;
+
+void gamepi_ask_quit(void) {
+    quit_asking = true;
+    quit_armed = false;
+    quit_asked_at = SDL_GetTicks();
+}
+
 static void controller_sdl_read(OSContPad *pad) {
     if (!init_ok) {
         return;
@@ -244,6 +258,46 @@ static void controller_sdl_read(OSContPad *pad) {
     for (u32 i = 0; i < num_joy_binds; ++i)
         if (joy_buttons[joy_binds[i][0]])
             buttons_down |= joy_binds[i][1];
+
+    // Gamepi: match the Mupen64Plus-Next standard mapping. While the right
+    // trigger is held, the face buttons are C buttons by position and do
+    // not act as A/B.
+    if (joy_buttons[VK_RTRIGGER - VK_BASE_SDL_GAMEPAD]) {
+        buttons_down &= ~(A_BUTTON | B_BUTTON);
+        if (joy_buttons[SDL_CONTROLLER_BUTTON_Y]) buttons_down |= U_CBUTTONS; // north
+        if (joy_buttons[SDL_CONTROLLER_BUTTON_X]) buttons_down |= L_CBUTTONS; // west
+        if (joy_buttons[SDL_CONTROLLER_BUTTON_B]) buttons_down |= R_CBUTTONS; // east
+        if (joy_buttons[SDL_CONTROLLER_BUTTON_A]) buttons_down |= D_CBUTTONS; // south
+    }
+
+    // Gamepi: the Capture button asks before exiting. While the question is
+    // on screen the game gets no input; the jump button (N64 A) confirms,
+    // any other button or five seconds without an answer cancels.
+    static bool capture_was_down = false;
+    const bool capture_down = joy_buttons[SDL_CONTROLLER_BUTTON_MISC1];
+    const bool capture_pressed = capture_down && !capture_was_down;
+    capture_was_down = capture_down;
+    if (quit_asking) {
+        const bool confirm_down = (buttons_down & A_BUTTON) != 0;
+        const bool other_down = (buttons_down & ~A_BUTTON) != 0 || capture_pressed;
+        if (!quit_armed) {
+            // every button must be let go once before an answer counts
+            quit_armed = buttons_down == 0 && !capture_down;
+        } else if (confirm_down) {
+            game_exit();
+        } else if (other_down) {
+            quit_asking = false;
+        }
+        if (SDL_GetTicks() - quit_asked_at > 5000)
+            quit_asking = false;
+        print_text_centered(160, 130, "QUIT GAME");
+        print_text_centered(160, 100, "A YES    B NO");
+        return;
+    }
+    if (capture_pressed) {
+        gamepi_ask_quit();
+        return;
+    }
 
     pad->button |= buttons_down;
 
