@@ -536,9 +536,36 @@ static bool texname_to_texformat(const char *name, u8 *fmt, u8 *siz) {
 }
 
 // calls import_texture() on every texture in the res folder
+// Gamepi: precaching the HD texture pack takes long enough that the window
+// must show something; until the first buffer swap the launcher stays visible.
+#ifdef RAPI_GL
+#include "gfx_opengl.h"
+static uint32_t preload_total = 0;
+static uint32_t preload_done = 0;
+
+static bool count_texture(void *user, const char *path) {
+    (void)user;
+    (void)path;
+    preload_total++;
+    return true;
+}
+
+static void show_preload_progress(void) {
+    uint32_t width = 0, height = 0;
+    gfx_wapi->handle_events();
+    gfx_wapi->get_dimensions(&width, &height);
+    gfx_opengl_draw_loading(preload_total ? (float)preload_done / preload_total : 0.0f, width, height);
+    gfx_wapi->swap_buffers_begin();
+    gfx_wapi->swap_buffers_end();
+}
+#endif
+
 // we can get the format and size from the texture files
 // and then cache them using gfx_texture_cache_lookup
 static bool preload_texture(void *user, const char *path) {
+#ifdef RAPI_GL
+    if (++preload_done % 16 == 0) show_preload_progress();
+#endif
     // strip off the extension
     char texname[SYS_MAX_PATH];
     strncpy(texname, path, sizeof(texname));
@@ -1953,6 +1980,10 @@ void gfx_init(struct GfxWindowManagerAPI *wapi, struct GfxRenderingAPI *rapi, co
 }
 
 void gfx_precache_textures(void) {
+#ifdef RAPI_GL
+    fs_walk(FS_TEXTUREDIR, count_texture, NULL, true);
+    show_preload_progress();
+#endif
     // preload all textures
     fs_walk(FS_TEXTUREDIR, preload_texture, NULL, true);
 }

@@ -360,6 +360,9 @@ static inline void sync_framerate_with_timer(void) {
     static Uint32 last_time = 0;
     // get base timestamp on the first frame (might be different from 0)
     if (last_time == 0) last_time = SDL_GetTicks();
+    // Gamepi: after a stall such as texture precaching, where buffer swaps are
+    // far apart, resynchronize instead of running frames unthrottled to catch up.
+    if (SDL_GetTicks() - last_time > 250) last_time = SDL_GetTicks() - frame_time;
     const int elapsed = SDL_GetTicks() - last_time;
     if (elapsed < frame_time)
         SDL_Delay(frame_time - elapsed);
