@@ -652,6 +652,27 @@ static void gfx_opengl_init(void) {
 static void gfx_opengl_on_resize(void) {
 }
 
+// Gamepi: uses only scissored clears, so it needs no shader or texture state.
+void gfx_opengl_draw_loading(float fraction, uint32_t width, uint32_t height) {
+    const int bar_w = width / 3, bar_h = height / 90 + 2;
+    const int bar_x = (width - bar_w) / 2, bar_y = height / 6;
+    if (fraction < 0.0f) fraction = 0.0f;
+    if (fraction > 1.0f) fraction = 1.0f;
+    glViewport(0, 0, width, height);
+    glDisable(GL_SCISSOR_TEST);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(bar_x, bar_y, bar_w, bar_h);
+    glClearColor(0.2f, 0.2f, 0.2f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glScissor(bar_x, bar_y, (int)(bar_w * fraction), bar_h);
+    glClearColor(1.0f, 1.0f, 1.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDisable(GL_SCISSOR_TEST);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+}
+
 static void gfx_opengl_start_frame(void) {
     frame_count++;
 
