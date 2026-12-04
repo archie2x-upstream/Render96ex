@@ -27,6 +27,7 @@
 #include "../../include/libc/stdlib.h"
 
 #include "pc/pc_main.h"
+#include "pc/controller/controller_sdl.h"
 #include "pc/cliopts.h"
 #include "pc/configfile.h"
 
@@ -980,10 +981,12 @@ s32 play_mode_paused(void) {
             gSavedCourseNum = COURSE_NONE;
         }
     } else if (gPauseScreenMode == 3) {
-        // We should only be getting "int 3" to here
-        initiate_warp(LEVEL_CASTLE, 1, 0x1F, 0);
-        fade_into_special_warp(0, 0);
-        game_exit();
+        // Gamepi: Exit Game resumes play and asks first, instead of closing
+        // the game on a single menu selection.
+        raise_background_noise(1);
+        r96_music_fade(0, -1, 1.0, 1500, 0);
+        set_play_mode(PLAY_MODE_NORMAL);
+        gamepi_ask_quit();
     }
 
     gCameraMovementFlags &= ~CAM_MOVE_PAUSE_SCREEN;
